@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   AlertCircle,
   X,
+  Database,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { COMPANY_DATA } from "@/lib/mock-data/dashboard-data";
@@ -52,6 +53,10 @@ export function Topbar({
             <span className="hidden md:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
               Direct {company?.currency || "FCFA (XAF)"}
+            </span>
+            <span className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 shadow-sm">
+              <Database className="w-3 h-3 text-indigo-600" />
+              <span>PostgreSQL Supabase</span>
             </span>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 hidden sm:block">

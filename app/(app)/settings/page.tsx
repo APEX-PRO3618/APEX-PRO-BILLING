@@ -267,8 +267,8 @@ export default function SettingsPage() {
     setShowConfirmModal(true);
   };
 
-  const handleConfirmSave = () => {
-    updateCompany(formData);
+  const handleConfirmSave = async () => {
+    await updateCompany(formData);
     setShowConfirmModal(false);
     setSavedSuccess(true);
     setTimeout(() => setSavedSuccess(false), 4000);

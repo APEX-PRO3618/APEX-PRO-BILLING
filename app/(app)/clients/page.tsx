@@ -72,7 +72,7 @@ export default function ClientsPage() {
     setIsModalOpen(true);
   };
 
-  const handleSubmitModal = (e: React.FormEvent) => {
+  const handleSubmitModal = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.name.trim()) {
       alert("Veuillez renseigner le nom de l'entreprise ou du client.");
@@ -80,9 +80,9 @@ export default function ClientsPage() {
     }
 
     if (editingClient) {
-      updateClient(editingClient.id, formData);
+      await updateClient(editingClient.id, formData);
     } else {
-      addClient(formData);
+      await addClient(formData);
     }
     setIsModalOpen(false);
   };

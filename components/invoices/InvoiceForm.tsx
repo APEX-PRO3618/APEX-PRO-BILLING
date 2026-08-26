@@ -129,7 +129,7 @@ export function InvoiceForm({ initialInvoice, isEdit = false }: InvoiceFormProps
     setItems((prev) => prev.filter((i) => i.id !== id));
   };
 
-  const handleSubmit = (status: "draft" | "sent") => {
+  const handleSubmit = async (status: "draft" | "sent") => {
     if (!selectedClient) {
       alert("Veuillez sélectionner un client.");
       return;
@@ -141,7 +141,7 @@ export function InvoiceForm({ initialInvoice, isEdit = false }: InvoiceFormProps
     }
 
     if (isEdit && initialInvoice) {
-      updateInvoice(initialInvoice.id, {
+      await updateInvoice(initialInvoice.id, {
         clientId: selectedClientId,
         client: selectedClient,
         issueDate,
@@ -156,7 +156,7 @@ export function InvoiceForm({ initialInvoice, isEdit = false }: InvoiceFormProps
       });
       router.push(`/invoices/${initialInvoice.id}`);
     } else {
-      const created = addInvoice({
+      const created = await addInvoice({
         invoiceNumber,
         clientId: selectedClientId,
         client: selectedClient,

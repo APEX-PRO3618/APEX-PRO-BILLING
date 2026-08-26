@@ -65,12 +65,12 @@ export default function InvoiceDetailPage() {
     );
   }
 
-  const handleStatusChange = (newStatus: InvoiceStatus) => {
-    updateInvoiceStatus(invoice.id, newStatus);
+  const handleStatusChange = async (newStatus: InvoiceStatus) => {
+    await updateInvoiceStatus(invoice.id, newStatus);
   };
 
-  const handleDelete = () => {
-    deleteInvoice(invoice.id);
+  const handleDelete = async () => {
+    await deleteInvoice(invoice.id);
     router.push("/invoices");
   };
 

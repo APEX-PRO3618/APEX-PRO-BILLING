@@ -1,7 +1,22 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { InvoiceStatus } from "@/lib/mock-data/dashboard-data";
+export type { InvoiceStatus };
+import { getCompanyService, saveCompanyService } from "@/lib/services/company.service";
+import {
+  getClientsService,
+  createClientService,
+  updateClientService,
+  deleteClientService,
+} from "@/lib/services/clients.service";
+import {
+  getInvoicesService,
+  createInvoiceService,
+  updateInvoiceService,
+  updateInvoiceStatusService,
+  deleteInvoiceService,
+} from "@/lib/services/invoices.service";
 
 export interface InvoiceItem {
   id: string;
@@ -45,6 +60,7 @@ export interface InvoiceFull {
 }
 
 export interface CompanySettings {
+  id?: string;
   name: string;
   legalName: string;
   taxNumber: string;
@@ -126,27 +142,14 @@ const INITIAL_CLIENTS: Client[] = [
     id: "cli_4",
     name: "Kribi Port Services SA",
     email: "facturation@kribiport.cm",
-    phone: "+237 6 90 11 22 33",
-    address: "Zone Portuaire de Mboro",
+    phone: "+237 6 99 44 55 66",
+    address: "Zone Portuaire Mboro",
     city: "Kribi",
     country: "Cameroun",
-    taxNumber: "M082156789012D",
+    taxNumber: "M081755443322D",
     avatarBg: "bg-amber-100 text-amber-700",
     initials: "KP",
     createdAt: "2026-04-05",
-  },
-  {
-    id: "cli_5",
-    name: "BTP & Bâtiments du Wouri",
-    email: "projets@batimentswouri.cm",
-    phone: "+237 6 99 88 11 22",
-    address: "Boulevard de la Liberté, Akwa",
-    city: "Douala",
-    country: "Cameroun",
-    taxNumber: "M012234567890E",
-    avatarBg: "bg-purple-100 text-purple-700",
-    initials: "BW",
-    createdAt: "2026-05-18",
   },
 ];
 
@@ -159,30 +162,30 @@ const INITIAL_INVOICES: InvoiceFull[] = [
     issueDate: "2026-08-25",
     dueDate: "2026-09-08",
     status: "paid",
-    items: [
-      {
-        id: "item_1_1",
-        description: "Prestation de dédouanement et logistique portuaire (Port de Douala)",
-        quantity: 1,
-        unitPrice: 2500000,
-        total: 2500000,
-      },
-      {
-        id: "item_1_2",
-        description: "Manutention et stockage frigorifique sécurisé (7 jours)",
-        quantity: 7,
-        unitPrice: 110000,
-        total: 770000,
-      },
-    ],
     subtotal: 3270000,
     taxRate: 18,
     taxAmount: 588600,
     total: 3858600,
     paidAmount: 3858600,
     paymentMethod: "MTN Mobile Money",
-    notes: "Facture réglée avec succès par MTN Mobile Money. Merci de votre confiance.",
+    notes: "Règlement intégral reçu via MTN MoMo Douala.",
     createdAt: "2026-08-25T10:00:00Z",
+    items: [
+      {
+        id: "item_1",
+        description: "Audit et optimisation de la chaîne logistique portuaire (Bonanjo)",
+        quantity: 1,
+        unitPrice: 2200000,
+        total: 2200000,
+      },
+      {
+        id: "item_2",
+        description: "Déploiement logiciel de tracking conteneurs Douala - N'Djamena",
+        quantity: 1,
+        unitPrice: 1070000,
+        total: 1070000,
+      },
+    ],
   },
   {
     id: "inv_2",
@@ -192,29 +195,22 @@ const INITIAL_INVOICES: InvoiceFull[] = [
     issueDate: "2026-08-23",
     dueDate: "2026-09-06",
     status: "sent",
+    subtotal: 1398305,
+    taxRate: 18,
+    taxAmount: 251695,
+    total: 1650000,
+    paidAmount: 0,
+    notes: "Paiement attendu sous 15 jours par virement ou Orange Money.",
+    createdAt: "2026-08-23T14:30:00Z",
     items: [
       {
-        id: "item_2_1",
-        description: "Développement d'application web et portail client",
+        id: "item_3",
+        description: "Accompagnement transformation digitale & Cloud (Bastos Yaoundé)",
         quantity: 1,
-        unitPrice: 1200000,
-        total: 1200000,
-      },
-      {
-        id: "item_2_2",
-        description: "Hébergement Cloud haute disponibilité & Maintenance (Annuel)",
-        quantity: 1,
-        unitPrice: 200000,
-        total: 200000,
+        unitPrice: 1398305,
+        total: 1398305,
       },
     ],
-    subtotal: 1400000,
-    taxRate: 18,
-    taxAmount: 252000,
-    total: 1652000,
-    paidAmount: 0,
-    notes: "Règlement attendu sous 14 jours par virement ou Mobile Money (Orange / MTN).",
-    createdAt: "2026-08-23T14:30:00Z",
   },
   {
     id: "inv_3",
@@ -224,22 +220,22 @@ const INITIAL_INVOICES: InvoiceFull[] = [
     issueDate: "2026-08-14",
     dueDate: "2026-08-21",
     status: "overdue",
+    subtotal: 720339,
+    taxRate: 18,
+    taxAmount: 129661,
+    total: 850000,
+    paidAmount: 0,
+    notes: "Facture échue. Relance WhatsApp effectuée.",
+    createdAt: "2026-08-14T09:15:00Z",
     items: [
       {
-        id: "item_3_1",
-        description: "Audit des processus logistiques & approvisionnement agro",
+        id: "item_4",
+        description: "Maintenance préventive parc agro-industriel Ouest Cameroun",
         quantity: 1,
-        unitPrice: 720000,
-        total: 720000,
+        unitPrice: 720339,
+        total: 720339,
       },
     ],
-    subtotal: 720000,
-    taxRate: 18,
-    taxAmount: 129600,
-    total: 849600,
-    paidAmount: 0,
-    notes: "Facture échue. Relance transmise à la direction financière.",
-    createdAt: "2026-08-14T09:15:00Z",
   },
   {
     id: "inv_4",
@@ -249,138 +245,110 @@ const INITIAL_INVOICES: InvoiceFull[] = [
     issueDate: "2026-08-15",
     dueDate: "2026-08-30",
     status: "paid",
-    items: [
-      {
-        id: "item_4_1",
-        description: "Conseil en ingénierie maritime et optimisation des flux portuaires",
-        quantity: 1,
-        unitPrice: 3500000,
-        total: 3500000,
-      },
-      {
-        id: "item_4_2",
-        description: "Formation du personnel d'exploitation (3 jours)",
-        quantity: 3,
-        unitPrice: 200000,
-        total: 600000,
-      },
-    ],
     subtotal: 4100000,
     taxRate: 18,
     taxAmount: 738000,
     total: 4838000,
     paidAmount: 4838000,
     paymentMethod: "Virement Bancaire (Afriland First Bank)",
-    notes: "Payé par virement bancaire. Référence : VIR-AFRILAND-2026-889.",
-    createdAt: "2026-08-15T11:45:00Z",
-  },
-  {
-    id: "inv_5",
-    invoiceNumber: "INV-2026-0090",
-    clientId: "cli_5",
-    client: INITIAL_CLIENTS[4],
-    issueDate: "2026-08-08",
-    dueDate: "2026-08-18",
-    status: "overdue",
+    notes: "Virement certifié Afriland First Bank reçu.",
+    createdAt: "2026-08-15T11:00:00Z",
     items: [
       {
-        id: "item_5_1",
-        description: "Fourniture de matériaux et suivi technique de chantier",
+        id: "item_5",
+        description: "Supervision réseau fibre optique & data center Port de Kribi",
         quantity: 1,
-        unitPrice: 508474,
-        total: 508474,
+        unitPrice: 4100000,
+        total: 4100000,
       },
     ],
-    subtotal: 508474,
-    taxRate: 18,
-    taxAmount: 91526,
-    total: 600000,
-    paidAmount: 0,
-    notes: "Délai de paiement dépassé de 8 jours.",
-    createdAt: "2026-08-08T16:20:00Z",
-  },
-  {
-    id: "inv_6",
-    invoiceNumber: "INV-2026-0089",
-    clientId: "cli_2",
-    client: INITIAL_CLIENTS[1],
-    issueDate: "2026-08-26",
-    dueDate: "2026-09-10",
-    status: "draft",
-    items: [
-      {
-        id: "item_6_1",
-        description: "Campagne de communication digitale & Marketing d'influence",
-        quantity: 1,
-        unitPrice: 805084,
-        total: 805084,
-      },
-    ],
-    subtotal: 805084,
-    taxRate: 18,
-    taxAmount: 144916,
-    total: 950000,
-    paidAmount: 0,
-    notes: "Brouillon en cours de validation avant transmission au client.",
-    createdAt: "2026-08-26T08:00:00Z",
   },
 ];
 
 interface BillingContextType {
   company: CompanySettings;
-  updateCompany: (settings: Partial<CompanySettings>) => void;
+  updateCompany: (settings: Partial<CompanySettings>) => Promise<void>;
   clients: Client[];
   invoices: InvoiceFull[];
-  addClient: (client: Omit<Client, "id" | "createdAt" | "avatarBg" | "initials">) => Client;
-  updateClient: (id: string, client: Partial<Client>) => void;
-  deleteClient: (id: string) => boolean;
-  addInvoice: (invoice: Omit<InvoiceFull, "id" | "createdAt">) => InvoiceFull;
-  updateInvoice: (id: string, invoice: Partial<InvoiceFull>) => void;
-  updateInvoiceStatus: (id: string, status: InvoiceStatus) => void;
-  deleteInvoice: (id: string) => boolean;
+  isLoading: boolean;
+  isDbConnected: boolean;
+  addClient: (client: Omit<Client, "id" | "createdAt" | "avatarBg" | "initials">) => Promise<Client>;
+  updateClient: (id: string, client: Partial<Client>) => Promise<void>;
+  deleteClient: (id: string) => Promise<boolean>;
+  addInvoice: (invoice: Omit<InvoiceFull, "id" | "createdAt">) => Promise<InvoiceFull>;
+  updateInvoice: (id: string, invoice: Partial<InvoiceFull>) => Promise<void>;
+  updateInvoiceStatus: (id: string, status: InvoiceStatus) => Promise<void>;
+  deleteInvoice: (id: string) => Promise<boolean>;
   getNextInvoiceNumber: () => string;
+  refreshData: () => Promise<void>;
 }
 
-const BillingContext = createContext<BillingContextType | null>(null);
+const BillingContext = createContext<BillingContextType | undefined>(undefined);
 
 export function BillingProvider({ children }: { children: React.ReactNode }) {
   const [company, setCompany] = useState<CompanySettings>(INITIAL_COMPANY);
   const [clients, setClients] = useState<Client[]>(INITIAL_CLIENTS);
   const [invoices, setInvoices] = useState<InvoiceFull[]>(INITIAL_INVOICES);
-  const [isLoaded, setIsLoaded] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isDbConnected, setIsDbConnected] = useState(false);
 
-  // Charger depuis le localStorage si disponible
-  useEffect(() => {
+  // Synchronisation initiale complète avec Supabase
+  const loadData = useCallback(async () => {
+    setIsLoading(true);
     try {
-      const savedCompany = localStorage.getItem("apex_company");
-      const savedClients = localStorage.getItem("apex_clients");
-      const savedInvoices = localStorage.getItem("apex_invoices");
-      if (savedCompany) setCompany(JSON.parse(savedCompany));
-      if (savedClients) setClients(JSON.parse(savedClients));
-      if (savedInvoices) setInvoices(JSON.parse(savedInvoices));
-    } catch (e) {
-      console.warn("Storage access issue, using default memory state", e);
+      // 1. Charger l'entreprise
+      const companyRes = await getCompanyService();
+      let activeCompany = INITIAL_COMPANY;
+      if (companyRes.data) {
+        activeCompany = companyRes.data;
+        setCompany(activeCompany);
+        setIsDbConnected(true);
+      }
+
+      // 2. Charger les clients
+      const clientsRes = await getClientsService(activeCompany.id);
+      if (clientsRes.data && clientsRes.data.length > 0) {
+        setClients(clientsRes.data);
+      } else {
+        // Auto-seed initial des clients dans Supabase si vide
+        for (const c of INITIAL_CLIENTS) {
+          await createClientService(c, activeCompany.id);
+        }
+        const refreshedClients = await getClientsService(activeCompany.id);
+        if (refreshedClients.data && refreshedClients.data.length > 0) {
+          setClients(refreshedClients.data);
+        }
+      }
+
+      // 3. Charger les factures
+      const invoicesRes = await getInvoicesService(activeCompany.id);
+      if (invoicesRes.data && invoicesRes.data.length > 0) {
+        setInvoices(invoicesRes.data);
+      } else {
+        // Auto-seed initial des factures dans Supabase si vide
+        for (const inv of INITIAL_INVOICES) {
+          await createInvoiceService(inv, activeCompany.id);
+        }
+        const refreshedInvoices = await getInvoicesService(activeCompany.id);
+        if (refreshedInvoices.data && refreshedInvoices.data.length > 0) {
+          setInvoices(refreshedInvoices.data);
+        }
+      }
+    } catch (error) {
+      console.warn("Supabase initial load error, falling back to local cache:", error);
+    } finally {
+      setIsLoading(false);
     }
-    setIsLoaded(true);
   }, []);
 
-  // Sauvegarder dans localStorage
   useEffect(() => {
-    if (!isLoaded) return;
-    try {
-      localStorage.setItem("apex_company", JSON.stringify(company));
-      localStorage.setItem("apex_clients", JSON.stringify(clients));
-      localStorage.setItem("apex_invoices", JSON.stringify(invoices));
-    } catch (e) {
-      console.warn("Could not save to localStorage", e);
-    }
-  }, [company, clients, invoices, isLoaded]);
+    loadData();
+  }, [loadData]);
 
-  const updateCompany = (settings: Partial<CompanySettings>) => {
+  // Met à jour l'entreprise dans le state et sur Supabase
+  const updateCompany = async (settings: Partial<CompanySettings>) => {
     setCompany((prev) => {
       const updated = { ...prev, ...settings };
-      
-      // Si le taux de TVA est modifié, synchroniser le calcul sur les factures
       if (settings.tvaRate !== undefined && settings.tvaRate !== prev.tvaRate) {
         const newRate = Number(settings.tvaRate);
         setInvoices((prevInvoices) =>
@@ -397,12 +365,20 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
           })
         );
       }
-
       return updated;
     });
+
+    try {
+      await saveCompanyService(settings, company.id);
+    } catch (e) {
+      console.error("Error updating company in Supabase:", e);
+    }
   };
 
-  const addClient = (newClientData: Omit<Client, "id" | "createdAt" | "avatarBg" | "initials">): Client => {
+  // Ajoute un client
+  const addClient = async (
+    newClientData: Omit<Client, "id" | "createdAt" | "avatarBg" | "initials">
+  ): Promise<Client> => {
     const initials = newClientData.name
       .split(" ")
       .map((n) => n[0])
@@ -420,19 +396,31 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
     ];
     const avatarBg = colors[clients.length % colors.length];
 
-    const newClient: Client = {
+    // Création optimiste
+    const tempClient: Client = {
       ...newClientData,
       id: `cli_${Date.now()}`,
       avatarBg,
       initials,
       createdAt: new Date().toISOString(),
     };
+    setClients((prev) => [tempClient, ...prev]);
 
-    setClients((prev) => [newClient, ...prev]);
-    return newClient;
+    try {
+      const { data: created } = await createClientService(newClientData, company.id);
+      if (created) {
+        setClients((prev) => prev.map((c) => (c.id === tempClient.id ? created : c)));
+        return created;
+      }
+    } catch (e) {
+      console.error("Error creating client in Supabase:", e);
+    }
+
+    return tempClient;
   };
 
-  const updateClient = (id: string, updated: Partial<Client>) => {
+  // Met à jour un client
+  const updateClient = async (id: string, updated: Partial<Client>) => {
     setClients((prev) =>
       prev.map((c) => {
         if (c.id === id) {
@@ -449,7 +437,7 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
       })
     );
 
-    // Mettre également à jour les factures qui référencent ce client
+    // Mettre à jour les factures associées
     setInvoices((prev) =>
       prev.map((inv) => {
         if (inv.clientId === id) {
@@ -462,16 +450,30 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
         return inv;
       })
     );
+
+    try {
+      await updateClientService(id, updated);
+    } catch (e) {
+      console.error("Error updating client in Supabase:", e);
+    }
   };
 
-  const deleteClient = (id: string): boolean => {
+  // Supprime un client
+  const deleteClient = async (id: string): Promise<boolean> => {
     const hasInvoices = invoices.some((i) => i.clientId === id);
     if (hasInvoices) {
       alert("Impossible de supprimer ce client car des factures lui sont rattachées.");
       return false;
     }
     setClients((prev) => prev.filter((c) => c.id !== id));
-    return true;
+
+    try {
+      await deleteClientService(id);
+      return true;
+    } catch (e) {
+      console.error("Error deleting client in Supabase:", e);
+      return false;
+    }
   };
 
   const getNextInvoiceNumber = (): string => {
@@ -480,42 +482,78 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
     return `INV-2026-${padded}`;
   };
 
-  const addInvoice = (newInvoiceData: Omit<InvoiceFull, "id" | "createdAt">): InvoiceFull => {
-    const newInvoice: InvoiceFull = {
+  // Crée une facture
+  const addInvoice = async (newInvoiceData: Omit<InvoiceFull, "id" | "createdAt">): Promise<InvoiceFull> => {
+    const tempInvoice: InvoiceFull = {
       ...newInvoiceData,
       id: `inv_${Date.now()}`,
       createdAt: new Date().toISOString(),
     };
-    setInvoices((prev) => [newInvoice, ...prev]);
-    return newInvoice;
+    setInvoices((prev) => [tempInvoice, ...prev]);
+
+    try {
+      const { data: created } = await createInvoiceService(newInvoiceData, company.id);
+      if (created) {
+        setInvoices((prev) => prev.map((inv) => (inv.id === tempInvoice.id ? created : inv)));
+        return created;
+      }
+    } catch (e) {
+      console.error("Error creating invoice in Supabase:", e);
+    }
+
+    return tempInvoice;
   };
 
-  const updateInvoice = (id: string, updated: Partial<InvoiceFull>) => {
-    setInvoices((prev) =>
-      prev.map((inv) => (inv.id === id ? { ...inv, ...updated } : inv))
-    );
+  // Modifie une facture
+  const updateInvoice = async (id: string, updated: Partial<InvoiceFull>) => {
+    setInvoices((prev) => prev.map((inv) => (inv.id === id ? { ...inv, ...updated } : inv)));
+
+    try {
+      await updateInvoiceService(id, updated);
+    } catch (e) {
+      console.error("Error updating invoice in Supabase:", e);
+    }
   };
 
-  const updateInvoiceStatus = (id: string, status: InvoiceStatus) => {
+  // Modifie le statut d'une facture
+  const updateInvoiceStatus = async (id: string, status: InvoiceStatus) => {
+    const target = invoices.find((i) => i.id === id);
+    const isPaid = status === "paid";
+    const paidAmount = isPaid ? (target ? target.total : 0) : 0;
+    const paymentMethod = isPaid ? (target?.paymentMethod || "MTN Mobile Money") : undefined;
+
     setInvoices((prev) =>
       prev.map((inv) => {
         if (inv.id === id) {
-          const isPaid = status === "paid";
           return {
             ...inv,
             status,
-            paidAmount: isPaid ? inv.total : 0,
-            paymentMethod: isPaid ? (inv.paymentMethod || "MTN Mobile Money") : undefined,
+            paidAmount,
+            paymentMethod,
           };
         }
         return inv;
       })
     );
+
+    try {
+      await updateInvoiceStatusService(id, status, paidAmount, paymentMethod);
+    } catch (e) {
+      console.error("Error updating invoice status in Supabase:", e);
+    }
   };
 
-  const deleteInvoice = (id: string): boolean => {
+  // Supprime une facture
+  const deleteInvoice = async (id: string): Promise<boolean> => {
     setInvoices((prev) => prev.filter((inv) => inv.id !== id));
-    return true;
+
+    try {
+      await deleteInvoiceService(id);
+      return true;
+    } catch (e) {
+      console.error("Error deleting invoice in Supabase:", e);
+      return false;
+    }
   };
 
   return (
@@ -525,6 +563,8 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
         updateCompany,
         clients,
         invoices,
+        isLoading,
+        isDbConnected,
         addClient,
         updateClient,
         deleteClient,
@@ -533,6 +573,7 @@ export function BillingProvider({ children }: { children: React.ReactNode }) {
         updateInvoiceStatus,
         deleteInvoice,
         getNextInvoiceNumber,
+        refreshData: loadData,
       }}
     >
       {children}
