@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   FileText,
@@ -20,6 +20,7 @@ import {
 import { cn } from "@/lib/utils/cn";
 import { COMPANY_DATA } from "@/lib/mock-data/dashboard-data";
 import { useBilling } from "@/lib/store/billing-store";
+import { signOutService } from "@/lib/services/auth.service";
 
 export interface NavItem {
   label: string;
@@ -86,7 +87,13 @@ interface SidebarProps {
 
 export function Sidebar({ className, onNavigate }: SidebarProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const { company } = useBilling();
+
+  const handleLogout = async () => {
+    await signOutService();
+    router.push("/login");
+  };
 
   return (
     <aside
@@ -277,6 +284,7 @@ export function Sidebar({ className, onNavigate }: SidebarProps) {
             </div>
           </div>
           <button
+            onClick={handleLogout}
             title="Déconnexion"
             className="p-2 rounded-xl text-slate-400 hover:text-rose-400 hover:bg-[#1E2235] transition-colors focus:outline-none"
           >
