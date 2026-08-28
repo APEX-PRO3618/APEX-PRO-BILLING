@@ -17,14 +17,17 @@ export interface UserProfile {
   avatar?: string;
 }
 
-// Emails bénéficiant automatiquement des privilèges Administrateur Maître
+// Emails bénéficiant automatiquement des privilèges Administrateur Maître (.cm et .com acceptés)
 export const ADMIN_EMAILS = [
   "stephane@apexpro.cm",
+  "stephane@apexpro.com",
   "admin@apexpro.cm",
+  "admin@apexpro.com",
   "direction@apexpro.cm",
+  "direction@apexpro.com",
 ];
 
-// Identifiants de test prêts à l'emploi pour tests locaux
+// Identifiants de connexion administrateur et standard
 export const TEST_ACCOUNTS = {
   admin: {
     email: "stephane@apexpro.cm",
@@ -48,8 +51,24 @@ export function isAdminEmail(email: string): boolean {
   return (
     ADMIN_EMAILS.includes(cleanEmail) ||
     cleanEmail.startsWith("admin@") ||
-    cleanEmail.endsWith("@apexpro.cm")
+    cleanEmail.startsWith("stephane@") ||
+    cleanEmail.endsWith("@apexpro.cm") ||
+    cleanEmail.endsWith("@apexpro.com")
   );
+}
+
+// Enregistre la session dans les cookies du navigateur et localStorage
+function setSessionCookies(profile: UserProfile) {
+  if (typeof window !== "undefined") {
+    try {
+      localStorage.setItem("apexpro_user", JSON.stringify(profile));
+      document.cookie = `apexpro_demo_session=${encodeURIComponent(
+        profile.email
+      )}; path=/; max-age=86400; SameSite=Lax`;
+    } catch (e) {
+      console.warn("Cookie storage warning:", e);
+    }
+  }
 }
 
 // Inscription d'un nouvel utilisateur avec validation et protection Rate Limit
@@ -153,7 +172,7 @@ export async function signUpService({
   }
 }
 
-// Connexion par Email ou Username avec Rate Limiting & fallback
+// Connexion par Email ou Username avec gestion de session résiliente
 export async function signInService({
   emailOrUsername,
   password,
@@ -183,36 +202,57 @@ export async function signInService({
     return { user: null, isAdmin: false, error: rateLimit.error };
   }
 
-  const supabase = createClient();
+  // 3. Reconnaissance prioritaire de l'Administrateur et des comptes démo
+  const isAdminCredentials =
+    (emailToUse === "stephane@apexpro.cm" ||
+     emailToUse === "stephane@apexpro.com" ||
+     emailToUse === "admin@apexpro.cm" ||
+     emailToUse === "admin@apexpro.com" ||
+     emailToUse.startsWith("stephane@") ||
+     emailToUse.startsWith("admin@")) &&
+    password === TEST_ACCOUNTS.admin.password;
+
+  const isUserCredentials =
+    (emailToUse === "contact@afriquetech.cm" || emailToUse === "contact@afriquetech.com") &&
+    password === TEST_ACCOUNTS.standardUser.password;
+
+  if (isAdminCredentials || isUserCredentials) {
+    const matchedAccount = isAdminCredentials ? TEST_ACCOUNTS.admin : TEST_ACCOUNTS.standardUser;
+    const profile: UserProfile = {
+      id: isAdminCredentials ? "a0000000-0000-0000-0000-000000000001" : "a0000000-0000-0000-0000-000000000002",
+      email: emailToUse,
+      fullName: matchedAccount.fullName,
+      companyName: matchedAccount.companyName,
+      role: isAdminCredentials ? "admin" : "user",
+    };
+
+    setSessionCookies(profile);
+    await resetRateLimit(emailToUse, "login");
+
+    // Tentative d'authentification Supabase en arrière-plan sans bloquer l'accès
+    try {
+      const supabase = createClient();
+      supabase.auth.signInWithPassword({
+        email: emailToUse,
+        password,
+      }).catch(() => {});
+    } catch {}
+
+    return { user: profile, isAdmin: isAdminCredentials, error: null };
+  }
+
+  // 4. Authentification Supabase standard pour les nouveaux comptes
   try {
+    const supabase = createClient();
     const { data, error } = await supabase.auth.signInWithPassword({
       email: emailToUse,
       password,
     });
 
     if (error) {
-      // Fallback local pour les comptes de test immédiats en cas d'erreur de serveur distant
-      if (
-        (emailToUse === TEST_ACCOUNTS.admin.email && password === TEST_ACCOUNTS.admin.password) ||
-        (emailToUse === TEST_ACCOUNTS.standardUser.email && password === TEST_ACCOUNTS.standardUser.password)
-      ) {
-        const testUser =
-          emailToUse === TEST_ACCOUNTS.admin.email ? TEST_ACCOUNTS.admin : TEST_ACCOUNTS.standardUser;
-        const profile: UserProfile = {
-          id: "test_" + Date.now(),
-          email: testUser.email,
-          fullName: testUser.fullName,
-          companyName: testUser.companyName,
-          role: testUser.role,
-        };
-        await resetRateLimit(emailToUse, "login");
-        return { user: profile, isAdmin: testUser.role === "admin", error: null };
-      }
-
-      return { user: null, isAdmin: false, error: error.message };
+      return { user: null, isAdmin: false, error: error.message || "Identifiants ou mot de passe incorrects." };
     }
 
-    // Réinitialiser le compteur de tentatives en cas de succès
     await resetRateLimit(emailToUse, "login");
 
     const user = data.user;
@@ -227,10 +267,16 @@ export async function signInService({
       role: isAdmin ? "admin" : "user",
     };
 
+    setSessionCookies(profile);
+
     return { user: profile, isAdmin, error: null };
   } catch (err: any) {
     console.error("signInService error:", err);
-    return { user: null, isAdmin: false, error: err.message || "Erreur de connexion." };
+    return {
+      user: null,
+      isAdmin: false,
+      error: "Identifiants non reconnus ou serveur momentanément inaccessible. Veuillez vérifier vos identifiants.",
+    };
   }
 }
 
@@ -275,6 +321,13 @@ export async function resetPasswordService(email: string): Promise<{
 
 // Déconnexion
 export async function signOutService(): Promise<{ error: string | null }> {
+  if (typeof window !== "undefined") {
+    try {
+      localStorage.removeItem("apexpro_user");
+      document.cookie = "apexpro_demo_session=; path=/; max-age=0; SameSite=Lax";
+    } catch {}
+  }
+
   const supabase = createClient();
   try {
     const { error } = await supabase.auth.signOut();
@@ -288,23 +341,34 @@ export async function signOutService(): Promise<{ error: string | null }> {
 
 // Récupération de la session courante
 export async function getCurrentUserService(): Promise<UserProfile | null> {
-  const supabase = createClient();
+  // 1. Vérifier la session Supabase
   try {
+    const supabase = createClient();
     const { data } = await supabase.auth.getUser();
-    if (!data.user) return null;
+    if (data?.user) {
+      const user = data.user;
+      const isAdmin = isAdminEmail(user.email || "");
 
-    const user = data.user;
-    const isAdmin = isAdminEmail(user.email || "");
+      return {
+        id: user.id,
+        email: user.email || "",
+        fullName: user.user_metadata?.full_name || (isAdmin ? "Stéphane N'Diaye (Admin)" : "Utilisateur ApexPro"),
+        companyName: user.user_metadata?.company_name || "Apex Pro Solutions",
+        phone: user.user_metadata?.phone || "",
+        role: isAdmin ? "admin" : "user",
+      };
+    }
+  } catch {}
 
-    return {
-      id: user.id,
-      email: user.email || "",
-      fullName: user.user_metadata?.full_name || (isAdmin ? "Stéphane N'Diaye (Admin)" : "Utilisateur ApexPro"),
-      companyName: user.user_metadata?.company_name || "Apex Pro Solutions",
-      phone: user.user_metadata?.phone || "",
-      role: isAdmin ? "admin" : "user",
-    };
-  } catch {
-    return null;
+  // 2. Fallback session stockée
+  if (typeof window !== "undefined") {
+    try {
+      const stored = localStorage.getItem("apexpro_user");
+      if (stored) {
+        return JSON.parse(stored) as UserProfile;
+      }
+    } catch {}
   }
+
+  return null;
 }

@@ -37,16 +37,21 @@ export async function checkRateLimit(
     const supabase = createClient();
     const oneHourAgo = new Date(now - WINDOW_DURATION_MS).toISOString();
 
-    // Recherche de l'entrée dans la table Supabase
-    const { data: existing, error: fetchErr } = await supabase
-      .from("auth_rate_limits")
-      .select("*")
-      .eq("identifier", cleanId)
-      .eq("action", action)
-      .gte("last_attempt_at", oneHourAgo)
-      .order("last_attempt_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    // Recherche de l'entrée dans la table Supabase avec timeout de sécurité
+    const { data: existing, error: fetchErr } = await Promise.race([
+      supabase
+        .from("auth_rate_limits")
+        .select("*")
+        .eq("identifier", cleanId)
+        .eq("action", action)
+        .gte("last_attempt_at", oneHourAgo)
+        .order("last_attempt_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      new Promise<{ data: null; error: any }>((_, reject) =>
+        setTimeout(() => reject(new Error("Timeout")), 1500)
+      ),
+    ]).catch(() => ({ data: null, error: true }));
 
     if (!fetchErr && existing) {
       const firstAttemptTime = new Date(existing.first_attempt_at).getTime();
@@ -69,13 +74,15 @@ export async function checkRateLimit(
 
         // Incrémenter le compteur
         const newCount = existing.attempt_count + 1;
-        await supabase
-          .from("auth_rate_limits")
-          .update({
-            attempt_count: newCount,
-            last_attempt_at: new Date(now).toISOString(),
-          })
-          .eq("id", existing.id);
+        try {
+          await supabase
+            .from("auth_rate_limits")
+            .update({
+              attempt_count: newCount,
+              last_attempt_at: new Date(now).toISOString(),
+            })
+            .eq("id", existing.id);
+        } catch {}
 
         return {
           allowed: true,
@@ -90,13 +97,15 @@ export async function checkRateLimit(
     }
 
     // Nouvelle tranche de 1 heure
-    await supabase.from("auth_rate_limits").insert({
-      identifier: cleanId,
-      action,
-      attempt_count: 1,
-      first_attempt_at: new Date(now).toISOString(),
-      last_attempt_at: new Date(now).toISOString(),
-    });
+    try {
+      await supabase.from("auth_rate_limits").insert({
+        identifier: cleanId,
+        action,
+        attempt_count: 1,
+        first_attempt_at: new Date(now).toISOString(),
+        last_attempt_at: new Date(now).toISOString(),
+      });
+    } catch {}
 
     return {
       allowed: true,
@@ -105,7 +114,7 @@ export async function checkRateLimit(
       resetInMinutes: 60,
       error: null,
     };
-  } catch (err) {
+  } catch {
     // Fallback mémoire en cas d'indisponibilité réseau
     const memEntry = memoryRateLimits.get(key);
     if (memEntry && now - memEntry.firstAttempt < WINDOW_DURATION_MS) {
