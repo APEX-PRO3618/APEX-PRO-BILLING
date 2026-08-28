@@ -46,6 +46,11 @@ L'application répond aux réalités économiques et administratives locales :
 ### F. Rapports Fiscaux & Déclaration TVA OHADA (`/reports`)
 - Calcul de l'assiette imposable : CA Hors Taxes, TVA Collectée, TVA Déductible et Net TVA exigible à déclarer à la DGI.
 
+### G. Landing Page Haute Conversion (`/`)
+- **Design Obsidian & Neon Cyan (`#29FFD1`)** : Esthétique futuriste et professionnelle conforme aux maquettes haute fidélité.
+- **Sections Métier** : Hero avec mockup interactif en FCFA, Problématiques Excel, 4 Fonctionnalités Phares, Flux en 3 étapes, Grille tarifaire avec toggle Mensuel/Annuel et FAQ interactive.
+- **Passerelle d'Accès** : Redirection fluide vers le portail de connexion et d'inscription.
+
 ### H. Portail d'Authentification & Sécurité (`/login`, `/auth/callback`)
 - **Connexion Full-Stack** : Authentification par Email ou Username avec gestion de session chiffrée PostgreSQL Supabase.
 - **Accès Administrateur Détecté** : Reconnaissance automatique des emails administrateurs (`stephane@apexpro.cm`, `admin@apexpro.cm`) avec badge dédié et privilèges maîtres.
@@ -53,6 +58,12 @@ L'application répond aux réalités économiques et administratives locales :
 - **Vérification par Email** : Notification interactive et instructions claires pour l'activation du compte.
 - **Récupération de Mot de Passe Oublié** : Envoi de lien sécurisé de réinitialisation par email via Supabase Auth.
 - **Boutons Démo 1-Clic** : Accès rapide pour tests locaux immédiats.
+
+### I. Sécurité, RLS & Rate Limiting (`lib/services/security.service.ts`)
+- **Rate Limiting Stricte (5 essais / heure)** : Protection active contre les attaques brute-force sur la connexion, l'inscription et la réinitialisation de mot de passe, adossée à la table Supabase `auth_rate_limits`.
+- **Row Level Security (RLS) Intégrale** : Activée sur 100% des tables PostgreSQL (`companies`, `clients`, `invoices`, `invoice_items`, `quotes`, `payments`, `auth_rate_limits`).
+- **Validation Serveur & Assainissement** : Contrôle systématique des entrées (XSS, injections SQL, validation de format email, téléphone et montants).
+- **Protection des Routes (Middleware)** : Filtrage des routes privées et redirection automatique vers `/login`.
 
 ---
 

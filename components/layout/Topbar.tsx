@@ -12,10 +12,13 @@ import {
   AlertCircle,
   X,
   Database,
+  LogOut,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { COMPANY_DATA } from "@/lib/mock-data/dashboard-data";
 import { useBilling } from "@/lib/store/billing-store";
+import { signOutService } from "@/lib/services/auth.service";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 
 interface TopbarProps {
@@ -29,9 +32,17 @@ export function Topbar({
   title = "Tableau de bord financier",
   subtitle = "Supervisez vos factures, encaissements et relances en temps réel",
 }: TopbarProps) {
+  const router = useRouter();
   const { company } = useBilling();
   const [showNotifications, setShowNotifications] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    await signOutService();
+    router.push("/login");
+  };
 
   return (
     <header className="sticky top-0 z-30 flex items-center justify-between px-4 sm:px-8 py-4 bg-white/90 backdrop-blur-md border-b border-slate-100 shadow-subtle print:hidden no-print">
@@ -168,6 +179,19 @@ export function Topbar({
             </span>
           </Button>
         </Link>
+
+        {/* Bouton Déconnexion (Haut à Droite, Hautement Visible) */}
+        <button
+          onClick={handleLogout}
+          disabled={loggingOut}
+          title="Se déconnecter de votre compte ApexPro"
+          className="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-700 hover:text-rose-900 border border-rose-200/90 shadow-sm transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] font-bold text-xs sm:text-sm group focus:outline-none"
+        >
+          <LogOut className="w-4 h-4 text-rose-600 group-hover:text-rose-700 transition-transform group-hover:-translate-x-0.5" />
+          <span className="hidden sm:inline">
+            {loggingOut ? "Déconnexion..." : "Déconnexion"}
+          </span>
+        </button>
       </div>
     </header>
   );

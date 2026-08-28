@@ -264,15 +264,18 @@ export function Sidebar({ className, onNavigate }: SidebarProps) {
         </div>
       </div>
 
-      {/* User Footer Profile */}
+      {/* User Footer Profile (Profil Connecté) */}
       <div className="p-4 border-t border-[#1E2235] bg-[#0B0D14]">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-500 flex items-center justify-center font-bold text-white text-xs shadow-md shrink-0">
-              {(COMPANY_DATA.user.fullName || "Stéphane N'Diaye")
-                .split(" ")
-                .map((n) => n[0])
-                .join("")}
+            <div className="relative">
+              <div className="w-9 h-9 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-500 flex items-center justify-center font-bold text-white text-xs shadow-md shrink-0">
+                {(COMPANY_DATA.user.fullName || "Stéphane N'Diaye")
+                  .split(" ")
+                  .map((n) => n[0])
+                  .join("")}
+              </div>
+              <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-emerald-500 border-2 border-[#0B0D14] rounded-full" />
             </div>
             <div className="min-w-0">
               <p className="text-xs font-semibold text-white truncate">
@@ -283,13 +286,9 @@ export function Sidebar({ className, onNavigate }: SidebarProps) {
               </p>
             </div>
           </div>
-          <button
-            onClick={handleLogout}
-            title="Déconnexion"
-            className="p-2 rounded-xl text-slate-400 hover:text-rose-400 hover:bg-[#1E2235] transition-colors focus:outline-none"
-          >
-            <LogOut className="w-4 h-4" />
-          </button>
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+            En ligne
+          </span>
         </div>
       </div>
     </aside>

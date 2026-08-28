@@ -113,8 +113,20 @@ CREATE TABLE IF NOT EXISTS public.payments (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
+-- 8. TABLE DE RATE LIMITING & SÉCURITÉ AUTHENTIFICATION (5 TENTATIVES / HEURE)
+CREATE TABLE IF NOT EXISTS public.auth_rate_limits (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    identifier TEXT NOT NULL,
+    action TEXT NOT NULL,
+    attempt_count INT NOT NULL DEFAULT 1,
+    first_attempt_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    last_attempt_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_rate_limits_identifier_action ON public.auth_rate_limits(identifier, action);
+
 -- ==============================================================================
--- 8. ROW LEVEL SECURITY (RLS) — SÉCURITÉ PAR ENTREPRISE / UTILISATEUR
+-- 9. ROW LEVEL SECURITY (RLS) — SÉCURITÉ PAR ENTREPRISE / UTILISATEUR
 -- ==============================================================================
 ALTER TABLE public.companies ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.clients ENABLE ROW LEVEL SECURITY;
@@ -122,6 +134,7 @@ ALTER TABLE public.invoices ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.invoice_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.quotes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.payments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.auth_rate_limits ENABLE ROW LEVEL SECURITY;
 
 -- Politiques de sécurité (Permet aux utilisateurs authentifiés d'accéder à leurs propres données)
 CREATE POLICY "Users can view their own companies" ON public.companies
@@ -141,3 +154,7 @@ CREATE POLICY "Users can view their own quotes" ON public.quotes
 
 CREATE POLICY "Users can view their own payments" ON public.payments
     FOR ALL USING (company_id IN (SELECT id FROM public.companies WHERE user_id = auth.uid()));
+
+CREATE POLICY "Enable all access for rate limits" ON public.auth_rate_limits
+    FOR ALL USING (true) WITH CHECK (true);
+

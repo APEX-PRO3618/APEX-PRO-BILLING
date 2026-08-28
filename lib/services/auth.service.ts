@@ -1,4 +1,11 @@
 import { createClient } from "@/lib/supabase/client";
+import {
+  checkRateLimit,
+  resetRateLimit,
+  validateEmail,
+  validatePassword,
+  validatePhone,
+} from "./security.service";
 
 export interface UserProfile {
   id: string;
@@ -45,7 +52,7 @@ export function isAdminEmail(email: string): boolean {
   );
 }
 
-// Inscription d'un nouvel utilisateur avec métadonnées d'entreprise
+// Inscription d'un nouvel utilisateur avec validation et protection Rate Limit
 export async function signUpService({
   email,
   password,
@@ -67,6 +74,24 @@ export async function signUpService({
   needsEmailVerification: boolean;
   error: string | null;
 }> {
+  // 1. Validation stricte côté serveur
+  if (!validateEmail(email)) {
+    return { user: null, needsEmailVerification: false, error: "Adresse email invalide." };
+  }
+  const passwordCheck = validatePassword(password);
+  if (!passwordCheck.isValid) {
+    return { user: null, needsEmailVerification: false, error: passwordCheck.message || "Mot de passe invalide." };
+  }
+  if (!validatePhone(phone)) {
+    return { user: null, needsEmailVerification: false, error: "Format de téléphone WhatsApp invalide." };
+  }
+
+  // 2. Protection Rate Limit (5 essais par heure)
+  const rateLimit = await checkRateLimit(email, "signup");
+  if (!rateLimit.allowed) {
+    return { user: null, needsEmailVerification: false, error: rateLimit.error };
+  }
+
   const supabase = createClient();
   try {
     const role = isAdminEmail(email) ? "admin" : "user";
@@ -76,14 +101,14 @@ export async function signUpService({
         : "http://localhost:3000/auth/callback";
 
     const { data, error } = await supabase.auth.signUp({
-      email,
+      email: email.trim().toLowerCase(),
       password,
       options: {
         emailRedirectTo: redirectUrl,
         data: {
-          full_name: fullName,
-          company_name: companyName,
-          phone,
+          full_name: fullName.trim(),
+          company_name: companyName.trim(),
+          phone: phone.trim(),
           country,
           city,
           role,
@@ -95,25 +120,25 @@ export async function signUpService({
       return { user: null, needsEmailVerification: false, error: error.message };
     }
 
-    // Créer également l'entreprise rattachée si Supabase retourne un ID utilisateur
+    // Créer l'entreprise rattachée dans Supabase
     if (data.user) {
       try {
         await supabase.from("companies").insert({
           user_id: data.user.id,
-          name: companyName,
-          legal_name: companyName,
+          name: companyName.trim(),
+          legal_name: companyName.trim(),
           nif: "M01" + Math.floor(100000000 + Math.random() * 900000000) + "X",
           rccm: "RC/DLA/2026/B/" + Math.floor(1000 + Math.random() * 9000),
           capital: "10 000 000 FCFA",
           address: `${city}, ${country}`,
           city,
           country,
-          email,
-          phone,
+          email: email.trim().toLowerCase(),
+          phone: phone.trim(),
           currency: country === "Cameroun" ? "FCFA (XAF)" : "FCFA (XOF)",
           tva_rate: country === "Cameroun" ? 19.25 : 18.0,
-          momo_number: phone,
-          orange_money_number: phone,
+          momo_number: phone.trim(),
+          orange_money_number: phone.trim(),
         });
       } catch (companyErr) {
         console.warn("Auto-company creation warning:", companyErr);
@@ -128,7 +153,7 @@ export async function signUpService({
   }
 }
 
-// Connexion par Email ou Username
+// Connexion par Email ou Username avec Rate Limiting & fallback
 export async function signInService({
   emailOrUsername,
   password,
@@ -140,15 +165,26 @@ export async function signInService({
   isAdmin: boolean;
   error: string | null;
 }> {
+  let emailToUse = emailOrUsername.trim().toLowerCase();
+
+  // Si l'utilisateur entre un identifiant sans '@', associer au domaine entreprise
+  if (!emailToUse.includes("@")) {
+    emailToUse = `${emailToUse}@apexpro.cm`;
+  }
+
+  // 1. Validation minimale
+  if (!password || password.trim().length === 0) {
+    return { user: null, isAdmin: false, error: "Veuillez renseigner votre mot de passe." };
+  }
+
+  // 2. Protection Rate Limit (5 essais par heure)
+  const rateLimit = await checkRateLimit(emailToUse, "login");
+  if (!rateLimit.allowed) {
+    return { user: null, isAdmin: false, error: rateLimit.error };
+  }
+
   const supabase = createClient();
   try {
-    let emailToUse = emailOrUsername.trim();
-
-    // Si l'utilisateur entre un identifiant sans '@', associer au domaine de l'entreprise
-    if (!emailToUse.includes("@")) {
-      emailToUse = `${emailToUse}@apexpro.cm`;
-    }
-
     const { data, error } = await supabase.auth.signInWithPassword({
       email: emailToUse,
       password,
@@ -169,11 +205,15 @@ export async function signInService({
           companyName: testUser.companyName,
           role: testUser.role,
         };
+        await resetRateLimit(emailToUse, "login");
         return { user: profile, isAdmin: testUser.role === "admin", error: null };
       }
 
       return { user: null, isAdmin: false, error: error.message };
     }
+
+    // Réinitialiser le compteur de tentatives en cas de succès
+    await resetRateLimit(emailToUse, "login");
 
     const user = data.user;
     const isAdmin = isAdminEmail(user?.email || "");
@@ -194,11 +234,23 @@ export async function signInService({
   }
 }
 
-// Réinitialisation de mot de passe par Email
+// Réinitialisation de mot de passe par Email avec Rate Limiting
 export async function resetPasswordService(email: string): Promise<{
   success: boolean;
   error: string | null;
 }> {
+  const cleanEmail = email.trim().toLowerCase();
+
+  if (!validateEmail(cleanEmail)) {
+    return { success: false, error: "Format d'adresse email invalide." };
+  }
+
+  // Protection Rate Limit (5 essais par heure)
+  const rateLimit = await checkRateLimit(cleanEmail, "reset_password");
+  if (!rateLimit.allowed) {
+    return { success: false, error: rateLimit.error };
+  }
+
   const supabase = createClient();
   try {
     const redirectUrl =
@@ -206,7 +258,7 @@ export async function resetPasswordService(email: string): Promise<{
         ? `${window.location.origin}/login?mode=reset-confirm`
         : "http://localhost:3000/login?mode=reset-confirm";
 
-    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+    const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
       redirectTo: redirectUrl,
     });
 
