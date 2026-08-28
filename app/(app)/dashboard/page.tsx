@@ -1,14 +1,34 @@
-import React from "react";
+"use client";
+
+import React, { useEffect, useState } from "react";
 import { StatCards } from "@/components/dashboard/StatCards";
 import { RevenueChart } from "@/components/dashboard/RevenueChart";
 import { PaymentMethodsChart } from "@/components/dashboard/PaymentMethodsChart";
 import { RecentInvoicesTable } from "@/components/dashboard/RecentInvoicesTable";
 import { QuickActions } from "@/components/dashboard/QuickActions";
-import { COMPANY_DATA } from "@/lib/mock-data/dashboard-data";
-import { Sparkles, ArrowRight, ShieldCheck, Zap } from "lucide-react";
+import { Sparkles, ArrowRight, ShieldCheck } from "lucide-react";
 import Link from "next/link";
+import { useBillingStore } from "@/lib/store/billing-store";
+import { getCurrentUserService, UserProfile } from "@/lib/services/auth.service";
+import { formatFCFA } from "@/lib/utils/currency";
 
 export default function DashboardPage() {
+  const { company, invoices } = useBillingStore();
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
+
+  useEffect(() => {
+    getCurrentUserService().then((user) => {
+      if (user) setCurrentUser(user);
+    });
+  }, []);
+
+  const totalRevenue = invoices.reduce((acc, inv) => acc + (Number(inv.total) || 0), 0);
+  const paidAmount = invoices
+    .filter((inv) => inv.status === "paid")
+    .reduce((acc, inv) => acc + (Number(inv.total) || 0), 0);
+
+  const greetingName = currentUser?.fullName || company.name || "Dirigeant";
+
   return (
     <div className="space-y-6 sm:space-y-8 animate-in fade-in duration-300">
       {/* Welcome & Business Summary Banner */}
@@ -20,13 +40,21 @@ export default function DashboardPage() {
           <div className="max-w-2xl">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 mb-3">
               <Sparkles className="w-3.5 h-3.5 text-cyan-300" />
-              <span>Facturation Conforme OHADA • Douala, Cameroun</span>
+              <span>Facturation Conforme OHADA • {company.city || "Douala"}, {company.country || "Cameroun"}</span>
             </div>
             <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
-              Bonjour, {COMPANY_DATA.user.fullName} 👋
+              Bonjour, {greetingName} 👋
             </h2>
             <p className="text-sm text-slate-300 mt-1.5 leading-relaxed">
-              Votre activité est en hausse de <strong className="text-emerald-400">+23.4%</strong> ce mois-ci. Vous avez <strong className="text-white">13 630 000 FCFA</strong> encaissés sur un total de 18 450 000 FCFA facturés.
+              {invoices.length > 0 ? (
+                <>
+                  Vous avez <strong className="text-emerald-400">{formatFCFA(paidAmount)}</strong> encaissés sur un total de <strong className="text-white">{formatFCFA(totalRevenue)}</strong> facturés ({invoices.length} facture(s) enregistrée(s)).
+                </>
+              ) : (
+                <>
+                  Votre espace est prêt. Créez votre première facture certifiée pour alimenter vos indicateurs financiers en direct.
+                </>
+              )}
             </p>
           </div>
 
@@ -40,7 +68,7 @@ export default function DashboardPage() {
             </Link>
             <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-slate-800/80 border border-slate-700/60 text-xs font-medium text-slate-300">
               <ShieldCheck className="w-4 h-4 text-emerald-400" />
-              <span>Taux TVA : 18%</span>
+              <span>Taux TVA légal : {company.tvaRate || 19.25}%</span>
             </div>
           </div>
         </div>
@@ -61,12 +89,12 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      {/* Tables and Quick Actions Grid */}
-      <section aria-label="Factures récentes et relances" className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2">
+      {/* Bottom Section: Recent Invoices Table + Quick Actions */}
+      <section aria-label="Dernières opérations" className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+        <div className="xl:col-span-2">
           <RecentInvoicesTable />
         </div>
-        <div className="lg:col-span-1">
+        <div className="xl:col-span-1">
           <QuickActions />
         </div>
       </section>

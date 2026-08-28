@@ -2,8 +2,7 @@
 
 import React, { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { useBilling } from "@/lib/store/billing-store";
-import { InvoiceStatus } from "@/lib/mock-data/dashboard-data";
+import { useBilling, InvoiceStatus } from "@/lib/store/billing-store";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import {
   ResponsiveContainer,
   BarChart,
@@ -12,17 +12,54 @@ import {
   Legend,
 } from "recharts";
 import { Card, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { REVENUE_HISTORY } from "@/lib/mock-data/dashboard-data";
+import { useBillingStore } from "@/lib/store/billing-store";
 import { formatFCFA, formatCompactFCFA } from "@/lib/utils/currency";
 
+const MONTH_NAMES = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sep", "Oct", "Nov", "Déc"];
+
 export function RevenueChart() {
+  const { invoices } = useBillingStore();
   const [activeRange, setActiveRange] = useState<"8M" | "1Y">("8M");
+
+  // Construction dynamique des données mensuelles à partir des factures réelles
+  const chartData = useMemo(() => {
+    const monthsCount = activeRange === "8M" ? 8 : 12;
+    const now = new Date();
+    const result = [];
+
+    for (let i = monthsCount - 1; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const monthIdx = d.getMonth();
+      const monthLabel = MONTH_NAMES[monthIdx];
+      const year = d.getFullYear();
+
+      // Filtrer les factures de ce mois
+      const monthInvoices = invoices.filter((inv) => {
+        const invDate = new Date(inv.issueDate || inv.createdAt);
+        return invDate.getMonth() === monthIdx && invDate.getFullYear() === year;
+      });
+
+      const facture = monthInvoices.reduce((acc, inv) => acc + (Number(inv.total) || 0), 0);
+      const encaisse = monthInvoices
+        .filter((inv) => inv.status === "paid")
+        .reduce((acc, inv) => acc + (Number(inv.total) || 0), 0);
+
+      result.push({
+        month: monthLabel,
+        year,
+        facture,
+        encaisse,
+      });
+    }
+
+    return result;
+  }, [invoices, activeRange]);
 
   const CustomTooltip = ({ active, payload, label }: any) => {
     if (active && payload && payload.length) {
       return (
         <div className="bg-slate-900 text-white p-3.5 rounded-2xl shadow-elevated border border-slate-800 text-xs">
-          <p className="font-bold text-slate-300 mb-2">{label} 2026</p>
+          <p className="font-bold text-slate-300 mb-2">{label}</p>
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-4">
               <span className="flex items-center gap-1.5 text-slate-400">
@@ -30,7 +67,7 @@ export function RevenueChart() {
                 Facturé :
               </span>
               <span className="font-bold text-indigo-300">
-                {formatFCFA(payload[0]?.value)}
+                {formatFCFA(payload[0]?.value || 0)}
               </span>
             </div>
             <div className="flex items-center justify-between gap-4">
@@ -39,7 +76,7 @@ export function RevenueChart() {
                 Encaissé :
               </span>
               <span className="font-bold text-emerald-400">
-                {formatFCFA(payload[1]?.value)}
+                {formatFCFA(payload[1]?.value || 0)}
               </span>
             </div>
           </div>
@@ -48,6 +85,11 @@ export function RevenueChart() {
     }
     return null;
   };
+
+  const totalFacture = invoices.reduce((acc, inv) => acc + (Number(inv.total) || 0), 0);
+  const totalEncaisse = invoices
+    .filter((inv) => inv.status === "paid")
+    .reduce((acc, inv) => acc + (Number(inv.total) || 0), 0);
 
   return (
     <Card className="h-full flex flex-col justify-between">
@@ -81,7 +123,7 @@ export function RevenueChart() {
                 : "text-slate-500 hover:text-slate-800"
             }`}
           >
-            Année 2026
+            12 Mois
           </button>
         </div>
       </CardHeader>
@@ -89,7 +131,7 @@ export function RevenueChart() {
       <div className="w-full h-72 sm:h-80 pt-4">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart
-            data={REVENUE_HISTORY}
+            data={chartData}
             margin={{ top: 10, right: 10, left: -10, bottom: 0 }}
             barGap={6}
           >
@@ -156,12 +198,13 @@ export function RevenueChart() {
         <div className="flex items-center gap-4">
           <span className="flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-emerald-500" />
-            Moyenne encaissement : <strong className="text-slate-800">12.2M FCFA / mois</strong>
+            Total Réalisé : <strong className="text-slate-800">{formatFCFA(totalEncaisse)}</strong>
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-indigo-500" />
+            Total Facturé : <strong className="text-slate-800">{formatFCFA(totalFacture)}</strong>
           </span>
         </div>
-        <span className="text-indigo-600 font-bold hover:underline cursor-pointer">
-          Télécharger l&apos;état financier →
-        </span>
       </div>
     </Card>
   );

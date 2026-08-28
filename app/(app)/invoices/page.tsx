@@ -22,8 +22,7 @@ import {
 import { Card, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/badge";
-import { useBilling, InvoiceFull } from "@/lib/store/billing-store";
-import { InvoiceStatus } from "@/lib/mock-data/dashboard-data";
+import { useBilling, InvoiceFull, InvoiceStatus } from "@/lib/store/billing-store";
 import { formatFCFA } from "@/lib/utils/currency";
 import { formatDate } from "@/lib/utils/date";
 import { cn } from "@/lib/utils/cn";

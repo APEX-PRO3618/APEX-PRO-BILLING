@@ -2,58 +2,70 @@
 
 import React from "react";
 import {
-  ArrowUpRight,
   Receipt,
   Wallet,
   Clock,
   AlertTriangle,
   TrendingUp,
+  ArrowUpRight,
 } from "lucide-react";
 import { formatFCFA } from "@/lib/utils/currency";
-import { DASHBOARD_STATS } from "@/lib/mock-data/dashboard-data";
+import { useBillingStore } from "@/lib/store/billing-store";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils/cn";
 
 export function StatCards() {
+  const { invoices } = useBillingStore();
+
+  // Calcul dynamique des métriques réelles à partir des factures
+  const totalRevenue = invoices.reduce((acc, inv) => acc + (Number(inv.total) || 0), 0);
+  const paidAmount = invoices
+    .filter((inv) => inv.status === "paid")
+    .reduce((acc, inv) => acc + (Number(inv.total) || 0), 0);
+  const pendingInvoices = invoices.filter((inv) => inv.status === "sent");
+  const pendingAmount = pendingInvoices.reduce((acc, inv) => acc + (Number(inv.total) || 0), 0);
+  const overdueInvoices = invoices.filter((inv) => inv.status === "overdue");
+  const overdueAmount = overdueInvoices.reduce((acc, inv) => acc + (Number(inv.total) || 0), 0);
+
+  const recoveryRate = totalRevenue > 0 ? Math.round((paidAmount / totalRevenue) * 100) : 100;
+
   const stats = [
     {
       title: "Chiffre d'Affaires Facturé",
-      amount: DASHBOARD_STATS.totalRevenue.amount,
-      growth: DASHBOARD_STATS.totalRevenue.growth,
-      subtitle: DASHBOARD_STATS.totalRevenue.subLabel,
+      amount: totalRevenue,
+      subtitle: `${invoices.length} facture(s) émise(s)`,
       icon: Receipt,
       iconBg: "from-indigo-600 to-blue-500 shadow-indigo-500/25",
       badgeClass: "bg-indigo-50 text-indigo-700 border-indigo-200",
-      trendText: `+${DASHBOARD_STATS.totalRevenue.growth}%`,
+      trendText: `${invoices.length} factures`,
     },
     {
       title: "Encaissements Réalisés",
-      amount: DASHBOARD_STATS.paidAmount.amount,
-      growth: DASHBOARD_STATS.paidAmount.growth,
-      subtitle: DASHBOARD_STATS.paidAmount.subLabel,
+      amount: paidAmount,
+      subtitle: `Taux de recouvrement : ${recoveryRate}%`,
       icon: Wallet,
       iconBg: "from-emerald-500 to-teal-500 shadow-emerald-500/25",
       badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200",
-      trendText: `+${DASHBOARD_STATS.paidAmount.growth}%`,
+      trendText: `${recoveryRate}% réglé`,
     },
     {
       title: "Factures en Attente",
-      amount: DASHBOARD_STATS.pendingAmount.amount,
-      subtitle: `${DASHBOARD_STATS.pendingAmount.count} factures envoyées`,
+      amount: pendingAmount,
+      subtitle: `${pendingInvoices.length} facture(s) envoyée(s)`,
       icon: Clock,
       iconBg: "from-amber-500 to-orange-500 shadow-amber-500/25",
       badgeClass: "bg-amber-50 text-amber-700 border-amber-200",
-      trendText: "À échéance",
+      trendText: `${pendingInvoices.length} en attente`,
     },
     {
       title: "Factures en Retard",
-      amount: DASHBOARD_STATS.overdueAmount.amount,
-      subtitle: `${DASHBOARD_STATS.overdueAmount.count} relances requises`,
+      amount: overdueAmount,
+      subtitle: `${overdueInvoices.length} relance(s) requise(s)`,
       icon: AlertTriangle,
       iconBg: "from-rose-500 to-red-600 shadow-rose-500/25",
       badgeClass: "bg-rose-50 text-rose-700 border-rose-200",
-      trendText: "Action requise",
-      isAlert: true,
+      trendText: overdueInvoices.length > 0 ? "Action requise" : "À jour",
+      isAlert: overdueInvoices.length > 0,
     },
   ];
 
@@ -86,7 +98,7 @@ export function StatCards() {
                   stat.badgeClass
                 )}
               >
-                {stat.trendText.includes("+") ? (
+                {stat.trendText.includes("%") ? (
                   <TrendingUp className="w-3.5 h-3.5" />
                 ) : (
                   <ArrowUpRight className="w-3.5 h-3.5" />

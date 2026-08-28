@@ -6,20 +6,19 @@ import {
   Bell,
   Plus,
   Menu,
-  Sparkles,
   Calendar,
-  CheckCircle2,
   AlertCircle,
   X,
   Database,
   LogOut,
+  ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { COMPANY_DATA } from "@/lib/mock-data/dashboard-data";
-import { useBilling } from "@/lib/store/billing-store";
+import { useBillingStore } from "@/lib/store/billing-store";
 import { signOutService } from "@/lib/services/auth.service";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { formatFCFA } from "@/lib/utils/currency";
 
 interface TopbarProps {
   onOpenMobileNav: () => void;
@@ -33,16 +32,24 @@ export function Topbar({
   subtitle = "Supervisez vos factures, encaissements et relances en temps réel",
 }: TopbarProps) {
   const router = useRouter();
-  const { company } = useBilling();
+  const { company, invoices } = useBillingStore();
   const [showNotifications, setShowNotifications] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [loggingOut, setLoggingOut] = useState(false);
+
+  const overdueInvoices = invoices.filter((i) => i.status === "overdue");
 
   const handleLogout = async () => {
     setLoggingOut(true);
     await signOutService();
     router.push("/login");
   };
+
+  // Date actuelle en français
+  const todayFormatted = new Date().toLocaleDateString("fr-FR", {
+    month: "long",
+    year: "numeric",
+  });
 
   return (
     <header className="sticky top-0 z-30 flex items-center justify-between px-4 sm:px-8 py-4 bg-white/90 backdrop-blur-md border-b border-slate-100 shadow-subtle print:hidden no-print">
@@ -91,9 +98,9 @@ export function Topbar({
         </div>
 
         {/* Current Date Badge */}
-        <div className="hidden xl:flex items-center gap-2 px-3 py-2 bg-slate-50 border border-slate-200/80 rounded-2xl text-xs font-semibold text-slate-600">
+        <div className="hidden xl:flex items-center gap-2 px-3 py-2 bg-slate-50 border border-slate-200/80 rounded-2xl text-xs font-semibold text-slate-600 capitalize">
           <Calendar className="w-4 h-4 text-indigo-500" />
-          <span>Août 2026 • Douala</span>
+          <span>{todayFormatted} • {company.city || "Douala"}</span>
         </div>
 
         {/* Notifications Dropdown */}
@@ -104,7 +111,9 @@ export function Topbar({
             aria-label="Notifications"
           >
             <Bell className="w-4 h-4 sm:w-5 sm:h-5" />
-            <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-rose-500 rounded-full ring-2 ring-white" />
+            {overdueInvoices.length > 0 && (
+              <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-rose-500 rounded-full ring-2 ring-white" />
+            )}
           </button>
 
           {/* Notification Menu Modal/Dropdown */}
@@ -115,9 +124,15 @@ export function Topbar({
                   <h4 className="text-sm font-bold text-slate-900">
                     Notifications & Alertes
                   </h4>
-                  <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-rose-50 text-rose-600 border border-rose-200">
-                    2 alertes
-                  </span>
+                  {overdueInvoices.length > 0 ? (
+                    <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-rose-50 text-rose-600 border border-rose-200">
+                      {overdueInvoices.length} retard(s)
+                    </span>
+                  ) : (
+                    <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200">
+                      À jour
+                    </span>
+                  )}
                 </div>
                 <button
                   onClick={() => setShowNotifications(false)}
@@ -127,40 +142,37 @@ export function Topbar({
                 </button>
               </div>
 
-              <div className="divide-y divide-slate-100 mt-2">
-                <div className="py-3 flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 mt-0.5">
-                    <AlertCircle className="w-4 h-4" />
+              <div className="divide-y divide-slate-100 mt-2 max-h-72 overflow-y-auto">
+                {overdueInvoices.length === 0 ? (
+                  <div className="py-6 text-center text-xs text-slate-500 space-y-1">
+                    <ShieldCheck className="w-6 h-6 text-emerald-500 mx-auto" />
+                    <p className="font-bold text-slate-700">Aucune alerte en attente</p>
+                    <p className="text-[11px] text-slate-400">Toutes vos factures sont réglées ou dans les délais.</p>
                   </div>
-                  <div className="text-xs">
-                    <p className="font-semibold text-slate-900">
-                      Facture en retard (#INV-2026-0092)
-                    </p>
-                    <p className="text-slate-500 mt-0.5">
-                      Société Camerounaise d&apos;Agro-Industrie • 850 000 FCFA (Échue il y a 5 jours)
-                    </p>
-                    <span className="text-[10px] font-bold text-indigo-600 hover:underline cursor-pointer inline-block mt-1">
-                      Envoyer relance WhatsApp (+237) →
-                    </span>
-                  </div>
-                </div>
-
-                <div className="py-3 flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 mt-0.5">
-                    <CheckCircle2 className="w-4 h-4" />
-                  </div>
-                  <div className="text-xs">
-                    <p className="font-semibold text-slate-900">
-                      Paiement MTN MoMo reçu !
-                    </p>
-                    <p className="text-slate-500 mt-0.5">
-                      Douala Logistics & Transit a réglé 3 850 000 FCFA pour #INV-0094.
-                    </p>
-                    <span className="text-[10px] text-slate-400 block mt-1">
-                      Il y a 2 heures
-                    </span>
-                  </div>
-                </div>
+                ) : (
+                  overdueInvoices.map((inv) => (
+                    <div key={inv.id} className="py-3 flex items-start gap-3">
+                      <div className="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 mt-0.5">
+                        <AlertCircle className="w-4 h-4" />
+                      </div>
+                      <div className="text-xs">
+                        <p className="font-semibold text-slate-900">
+                          Facture en retard (#{inv.invoiceNumber})
+                        </p>
+                        <p className="text-slate-500 mt-0.5">
+                          {inv.client?.name} • {formatFCFA(inv.total)} (Échéance : {inv.dueDate})
+                        </p>
+                        <Link
+                          href={`/invoices/${inv.id}`}
+                          onClick={() => setShowNotifications(false)}
+                          className="text-[10px] font-bold text-indigo-600 hover:underline inline-block mt-1"
+                        >
+                          Voir la facture →
+                        </Link>
+                      </div>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           )}
@@ -180,7 +192,7 @@ export function Topbar({
           </Button>
         </Link>
 
-        {/* Bouton Déconnexion (Haut à Droite, Hautement Visible) */}
+        {/* Bouton Déconnexion */}
         <button
           onClick={handleLogout}
           disabled={loggingOut}

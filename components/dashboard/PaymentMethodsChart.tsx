@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useMemo } from "react";
 import {
   ResponsiveContainer,
   PieChart,
@@ -9,10 +9,59 @@ import {
   Tooltip,
 } from "recharts";
 import { Card, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PAYMENT_DISTRIBUTION } from "@/lib/mock-data/dashboard-data";
+import { useBillingStore } from "@/lib/store/billing-store";
 import { formatFCFA } from "@/lib/utils/currency";
 
+const METHOD_COLORS: Record<string, string> = {
+  "MTN Mobile Money": "#FFCC00",
+  "Orange Money": "#FF7900",
+  "Wave": "#1DC4FF",
+  "Virement Bancaire": "#4F46E5",
+  "Espèces": "#10B981",
+  "Autre": "#94A3B8",
+};
+
 export function PaymentMethodsChart() {
+  const { invoices } = useBillingStore();
+
+  const { distribution, totalPaid, momoPercentage } = useMemo(() => {
+    const paidInvoices = invoices.filter((inv) => inv.status === "paid");
+    const total = paidInvoices.reduce((acc, inv) => acc + (Number(inv.total) || 0), 0);
+
+    const map: Record<string, number> = {
+      "MTN Mobile Money": 0,
+      "Orange Money": 0,
+      "Wave": 0,
+      "Virement Bancaire": 0,
+    };
+
+    paidInvoices.forEach((inv) => {
+      const method = inv.paymentMethod || "Virement Bancaire";
+      let key = "Virement Bancaire";
+      if (method.includes("MTN")) key = "MTN Mobile Money";
+      else if (method.includes("Orange")) key = "Orange Money";
+      else if (method.includes("Wave")) key = "Wave";
+      else if (method.includes("Espèces")) key = "Espèces";
+
+      map[key] = (map[key] || 0) + (Number(inv.total) || 0);
+    });
+
+    const dist = Object.entries(map).map(([name, amount]) => {
+      const value = total > 0 ? Math.round((amount / total) * 100) : 0;
+      return {
+        name,
+        amount,
+        value,
+        color: METHOD_COLORS[name] || "#6366F1",
+      };
+    });
+
+    const momoSum = (map["MTN Mobile Money"] || 0) + (map["Orange Money"] || 0) + (map["Wave"] || 0);
+    const momoPct = total > 0 ? Math.round((momoSum / total) * 100) : 0;
+
+    return { distribution: dist, totalPaid: total, momoPercentage: momoPct };
+  }, [invoices]);
+
   const CustomTooltip = ({ active, payload }: any) => {
     if (active && payload && payload.length) {
       const data = payload[0].payload;
@@ -28,6 +77,10 @@ export function PaymentMethodsChart() {
     }
     return null;
   };
+
+  const chartData = distribution.some((d) => d.amount > 0)
+    ? distribution.filter((d) => d.amount > 0)
+    : [{ name: "En attente d'encaissement", amount: 0, value: 100, color: "#E2E8F0" }];
 
   return (
     <Card className="h-full flex flex-col justify-between">
@@ -47,7 +100,7 @@ export function PaymentMethodsChart() {
           <PieChart>
             <Tooltip content={<CustomTooltip />} />
             <Pie
-              data={PAYMENT_DISTRIBUTION}
+              data={chartData}
               cx="50%"
               cy="50%"
               innerRadius={58}
@@ -56,7 +109,7 @@ export function PaymentMethodsChart() {
               dataKey="value"
               isAnimationActive={false}
             >
-              {PAYMENT_DISTRIBUTION.map((entry, index) => (
+              {chartData.map((entry, index) => (
                 <Cell
                   key={`cell-${index}`}
                   fill={entry.color}
@@ -74,17 +127,17 @@ export function PaymentMethodsChart() {
             Mobile Money
           </span>
           <span className="text-2xl font-black text-slate-900">
-            75%
+            {momoPercentage}%
           </span>
           <span className="text-[11px] text-amber-600 font-bold">
-            MTN MoMo & Orange
+            MTN MoMo, Orange & Wave
           </span>
         </div>
       </div>
 
       {/* Breakdown list */}
       <div className="space-y-2 pt-3 border-t border-slate-100">
-        {PAYMENT_DISTRIBUTION.map((item, idx) => (
+        {distribution.map((item, idx) => (
           <div
             key={idx}
             className="flex items-center justify-between p-2 rounded-xl hover:bg-slate-50 transition-colors"

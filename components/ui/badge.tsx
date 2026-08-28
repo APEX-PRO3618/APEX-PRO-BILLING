@@ -1,6 +1,6 @@
 import React from "react";
 import { cn } from "@/lib/utils/cn";
-import { InvoiceStatus } from "@/lib/mock-data/dashboard-data";
+import { InvoiceStatus } from "@/lib/store/billing-store";
 
 interface StatusBadgeProps {
   status: InvoiceStatus;
